@@ -124,7 +124,36 @@ a:focus-visible,button:focus-visible{outline:3px solid var(--brick);outline-offs
 .links2 a:hover{border-color:var(--brick)}
 .links2 a span{color:#b3ada5;font-size:14px;flex:none}
 footer{padding:20px max(5vw,16px);background:var(--dark);color:#8f8981;font-size:14px;border-top:1px solid #2a2622}
-@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+/* motion */
+@keyframes up{from{opacity:0;translate:0 26px}to{opacity:1;translate:0 0}}
+@keyframes float{50%{transform:translateY(-10px)}}
+@keyframes grow{from{width:0}}
+@keyframes flash{0%{box-shadow:0 0 0 0 var(--brick)}100%{box-shadow:0 0 0 10px transparent}}
+@keyframes blink{50%{opacity:.35}}
+.hero .wrap>div:first-child>*{animation:up .7s cubic-bezier(.2,.7,.2,1) both}
+.hero .wrap>div:first-child>:nth-child(2){animation-delay:.1s}
+.hero .wrap>div:first-child>:nth-child(3){animation-delay:.2s}
+.hero .wrap>div:first-child>:nth-child(4){animation-delay:.3s}
+.hero .wrap>div:first-child>:nth-child(5){animation-delay:.4s}
+.win{animation:up .9s cubic-bezier(.2,.7,.2,1) both,float 7s ease-in-out 1s infinite}
+.w1{animation-delay:.3s,1.2s}.w2{animation-delay:.5s,2.4s}.w3{animation-delay:.7s,3.6s}
+.bar i:first-child{animation:blink 2.4s ease-in-out infinite}
+.row u{animation:grow 1.3s cubic-bezier(.2,.7,.2,1) .9s backwards;transition:width .9s}
+.chip{transition:background .4s,color .4s}
+.chip.flash{animation:flash .9s}
+.tier i{transition:background .35s}
+.js .rv{opacity:0;translate:0 28px;transition:opacity .7s,translate .7s cubic-bezier(.2,.7,.2,1),transform .25s,box-shadow .25s,background .25s}
+.js .rv.in{opacity:1;translate:0 0}
+.card{transition:transform .25s,box-shadow .25s}
+.card:hover{transform:translateY(-6px);box-shadow:0 22px 40px -18px rgba(0,0,0,.6)}
+.stack span{transition:border-color .2s,color .2s}
+.card:hover .stack span{border-color:var(--brick)}
+.skills div{transition:background .25s}
+.skills div:hover{background:light-dark(#f6f3ef,#2a2622)}
+nav .links a:not(.cta){background:linear-gradient(var(--brick),var(--brick)) no-repeat 0 100%/0 2px;transition:background-size .3s}
+nav .links a:not(.cta):hover{background-size:100% 2px}
+.btn{transition:transform .2s}.btn:hover{transform:translateY(-2px)}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before{animation:none!important;transition:none!important}.js .rv{opacity:1;translate:0 0}}
 </style>
 </head>
 <body>
@@ -327,6 +356,63 @@ footer{padding:20px max(5vw,16px);background:var(--dark);color:#8f8981;font-size
     `<div class="row"><span>${n}</span><u class="${hot ? "hot" : ""}" style="width:${v}%"></u><em>${v}%</em></div>`).join("");
   $("pos").innerHTML = pos.map(([a, b, c, d, r]) =>
     `<tr><td>${a}</td><td>${b}</td><td>${c}</td><td><span class="chip${r ? " r" : ""}">${d}</span></td></tr>`).join("");
+
+  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (!calm) {
+    // reveal sections as they scroll into view
+    document.documentElement.classList.add("js");
+    const targets = document.querySelectorAll(".card, .job, .duties li, .skills div, .edu, section h2, section .lead, .links2 a");
+    targets.forEach((el, i) => { el.classList.add("rv"); el.style.transitionDelay = `${(i % 4) * 80}ms`; });
+    const revealer = new IntersectionObserver((entries) => {
+      entries.forEach((e) => { if (e.isIntersecting) { const el = e.target; el.classList.add("in"); revealer.unobserve(el); setTimeout(() => { el.style.transitionDelay = ""; }, 1100); } });
+    }, { threshold: 0.12 });
+    targets.forEach((el) => revealer.observe(el));
+
+    // count up the hero figures, ending on the exact text in the HTML
+    document.querySelectorAll(".figs strong").forEach((el) => {
+      const final = el.textContent, target = parseFloat(final), start = performance.now(), dur = 1400;
+      const decimals = final.includes(".") ? 1 : 0;
+      const tick = (now) => {
+        const t = Math.min(1, (now - start) / dur), eased = 1 - (1 - t) ** 3;
+        el.textContent = t < 1 ? final.replace(/[\d.]+/, (target * eased).toFixed(decimals)) : final;
+        if (t < 1) requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
+
+    // live demo: POs get raised one by one, then reset
+    const chips = [...document.querySelectorAll("#pos .chip")];
+    let step = 1;
+    setInterval(() => {
+      if (step >= chips.length) {
+        chips.slice(1).forEach((c) => { c.textContent = "Pending"; c.classList.remove("r"); });
+        step = 1;
+        return;
+      }
+      const chip = chips[step++];
+      chip.textContent = "Raised";
+      chip.classList.add("r", "flash");
+      setTimeout(() => chip.classList.remove("flash"), 900);
+    }, 2200);
+
+    // live demo: KRA rating fills tier by tier
+    const tiers = [...document.querySelectorAll(".tier i")];
+    let lit = 0;
+    setInterval(() => {
+      lit = (lit + 1) % (tiers.length + 1);
+      tiers.forEach((t, i) => { t.className = i < lit ? (i === 3 ? "top" : "on") : ""; });
+    }, 700);
+
+    // live demo: excess bars shift as the dashboard "rebuilds"
+    const barEls = [...document.querySelectorAll("#bars u")], labels = [...document.querySelectorAll("#bars em")];
+    setInterval(() => {
+      barEls.forEach((b, i) => {
+        const v = Math.max(18, Math.min(96, bars[i][1] + Math.round((Math.random() - 0.5) * 24)));
+        b.style.width = `${v}%`;
+        labels[i].textContent = `${v}%`;
+      });
+    }, 3200);
+  }
 }
 </script>
 </body>
